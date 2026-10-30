@@ -47,7 +47,32 @@ docker run -p 3000:3000 -e DATABASE_URL=... -e NEXT_PUBLIC_SITE_URL=https://siko
 
 外部ログインのリダイレクトURIは `${NEXT_PUBLIC_SITE_URL}/api/auth/<provider>/callback`（provider は `discord` / `x`）。資格情報が未設定のプロバイダはログイン画面にボタンを出しません。
 
-運用: `GET /api/health` が DB 疎通込みで `{"ok":true}` を返します（監視用）。
+運用: `GET /api/health` が DB 疎通込みで `{"ok":true,"users":N,"posts":N}` を返します（監視用）。
+
+## 画像アップロード
+
+- `POST /api/upload`（要ログイン）で 1 枚ずつ。PNG / JPEG / WebP / GIF、5MB まで、先頭バイトで実体を検査します。
+- 保存先は `process.cwd()/uploads`、配信は `GET /uploads/<uuid>.<拡張子>`（`src/app/uploads/[name]/route.ts`）。
+- 本番では `/app/uploads` に永続ボリュームを割り当ててください（Coolify の storages で `type=persistent`）。
+- 注意: `.gitignore` の `uploads` を `/uploads` にしないと `src/app/uploads/` ごと無視され、配信ルートがビルドに含まれません（実際に踏んだ罠）。
+
+## レート制限
+
+`src/lib/ratelimit.ts` の固定ウィンドウ実装（IP は `x-forwarded-for` → `cf-connecting-ip` → `x-real-ip` の順で判定）。
+
+| 対象 | 制限 |
+| --- | --- |
+| アカウント作成 | 5 回 / 10 分 / IP |
+| ログイン | 10 回 / 5 分 / IP（成功でリセット） |
+| 投稿 | 15 件 / 分 / ユーザー |
+
+プロセス内メモリ保持なので、複数インスタンス構成にする場合は Redis 等の共有ストアに置き換えてください。
+
+## 既知の制約
+
+- SMTP 未設定のため、メール確認 URL は登録直後に画面へ表示します（URL は `NEXT_PUBLIC_SITE_URL` から生成）。
+- Discord / X ログインは資格情報を入れるまでボタンが出ません。
+- `pnpm audit --prod` の high 1 件（`deepmerge-ts` < 8.0.0 ← prisma の設定読込）は、ビルド/起動時にしか通らず攻撃者入力が届かないため据え置き。
 
 ## 免責
 
