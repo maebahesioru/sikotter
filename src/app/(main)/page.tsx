@@ -10,6 +10,9 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;
 
+/** PostCard 側に余白が無いので、この画面でカード外側に余白を付ける。 */
+const ROW = "[&>div>article]:border-b [&>div>article]:px-4 [&>div>article]:py-3";
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -64,7 +67,9 @@ export default async function HomePage({
         </div>
       ) : (
         <>
-          <PostList posts={posts} empty="最初のポストをしてみましょう。" />
+          <div className={ROW}>
+            <PostList posts={posts} empty="最初のポストをしてみましょう。" />
+          </div>
           {nextCursor ? (
             <div className="border-t p-4 text-center" style={{ borderColor: "var(--border)" }}>
               <Link href={moreHref} className="link text-[15px] font-bold">もっと見る</Link>

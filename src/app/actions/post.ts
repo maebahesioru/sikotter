@@ -21,7 +21,7 @@ const postInput = z.object({
   quotedId: z.string().min(1).nullish(),
 });
 
-export type CreatePostResult = { ok: true; id: string } | { ok: false; error: string };
+type CreatePostResult = { ok: true; id: string } | { ok: false; error: string };
 
 /** ポストを作成する。返信なら親の返信数、メンション通知、報酬、実績も同時に処理する。 */
 export async function createPost(input: unknown): Promise<CreatePostResult> {
@@ -60,20 +60,25 @@ export async function createPost(input: unknown): Promise<CreatePostResult> {
     return post;
   });
 
-  const mentions = extractMentions(body);
-  if (mentions.length > 0) {
-    const targets = await prisma.user.findMany({ where: { handle: { in: mentions } }, select: { id: true } });
-    for (const target of targets) {
-      await notifyOnce({ userId: target.id, actorId: user.id, type: "mention", postId: created.id, body: body.slice(0, 140) });
+  // 投稿自体は既に作成済みなので、通知・報酬・実績の失敗で投稿を失敗にしない
+  try {
+    const mentions = extractMentions(body);
+    if (mentions.length > 0) {
+      const targets = await prisma.user.findMany({ where: { handle: { in: mentions } }, select: { id: true } });
+      for (const target of targets) {
+        await notifyOnce({ userId: target.id, actorId: user.id, type: "mention", postId: created.id, body: body.slice(0, 140) });
+      }
     }
-  }
 
-  if (parent) {
-    await notifyOnce({ userId: parent.authorId, actorId: user.id, type: "reply", postId: created.id });
-  }
+    if (parent) {
+      await notifyOnce({ userId: parent.authorId, actorId: user.id, type: "reply", postId: created.id });
+    }
 
-  await rewardPost(user.id);
-  await evaluateAchievements(user.id);
+    await rewardPost(user.id);
+    await evaluateAchievements(user.id);
+  } catch (error) {
+    console.error("[createPost] post-creation side effects failed", error);
+  }
 
   revalidatePath("/");
   revalidatePath("/explore");
@@ -81,4 +86,23 @@ export async function createPost(input: unknown): Promise<CreatePostResult> {
   if (parent) revalidatePath(`/post/${parent.id}`);
 
   return { ok: true, id: created.id };
+}
+
+/**
+ * 通知ページのマウント後に呼ばれ、未読通知をまとめて既読にする。
+ * RSC 描画時ではなくクライアントから呼ぶことで、プリフェッチで早期に既読になるのを防ぐ。
+ */
+export async function markNotificationsRead(): Promise<{ ok: boolean }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false };
+  try {
+    await prisma.notification.updateMany({
+      where: { userId: user.id, readAt: null },
+      data: { readAt: new Date() },
+    });
+  } catch (error) {
+    console.error("[markNotificationsRead] failed", error);
+    return { ok: false };
+  }
+  return { ok: true };
 }

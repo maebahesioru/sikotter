@@ -10,10 +10,16 @@ const IMAGE_LIMIT = 4;
 
 export type ComposeUser = { displayName: string; handle: string; avatarUrl: string | null };
 
+export type QuotedPreview = {
+  body: string;
+  author: { displayName: string; handle: string; avatarUrl: string | null };
+};
+
 export function ComposeBox({
   me,
   parentId,
   quotedId,
+  quotedPreview = null,
   placeholder = "いまどうしてる？",
   large = false,
   autoFocus = false,
@@ -21,6 +27,7 @@ export function ComposeBox({
   me: ComposeUser;
   parentId?: string | null;
   quotedId?: string | null;
+  quotedPreview?: QuotedPreview | null;
   placeholder?: string;
   large?: boolean;
   autoFocus?: boolean;
@@ -83,8 +90,7 @@ export function ComposeBox({
       }
       setBody("");
       setImages([]);
-      if (parentId || quotedId) router.refresh();
-      else if (pathname === "/compose") router.push(`/post/${result.id}`);
+      if (pathname === "/compose") router.push(`/post/${result.id}`);
       else router.refresh();
     });
   }
@@ -116,6 +122,27 @@ export function ComposeBox({
           className={`w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-relaxed outline-none placeholder:text-[var(--text-mute)] ${large ? "min-h-[132px]" : "min-h-[56px]"}`}
           style={{ color: "var(--text)" }}
         />
+
+        {quotedPreview && (
+          <div className="mt-2 rounded-xl border p-3" style={{ borderColor: "var(--border)" }}>
+            <div className="flex min-w-0 items-center gap-2">
+              <Avatar name={quotedPreview.author.displayName} src={quotedPreview.author.avatarUrl} size={24} />
+              <span className="truncate text-[13px] font-bold">{quotedPreview.author.displayName}</span>
+              <span className="truncate text-[12px] muted">@{quotedPreview.author.handle}</span>
+            </div>
+            <p
+              className="mt-1 overflow-hidden text-[13px] leading-snug"
+              style={{
+                display: "-webkit-box",
+                WebkitLineClamp: 3,
+                WebkitBoxOrient: "vertical",
+                whiteSpace: "pre-wrap",
+              }}
+            >
+              {quotedPreview.body}
+            </p>
+          </div>
+        )}
 
         {images.length > 0 && (
           <div className="mt-2 grid grid-cols-2 gap-1.5">

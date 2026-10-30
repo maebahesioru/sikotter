@@ -31,14 +31,14 @@ async function applyReaction(
     if (!on) {
       if (!mine) return { added: false };
       await tx.like.delete({ where: { id: mine.id } });
-      await tx.post.update({ where: { id: postId }, data: { likeCount: { decrement: 1 } } });
+      await tx.post.updateMany({ where: { id: postId, likeCount: { gt: 0 } }, data: { likeCount: { decrement: 1 } } });
       return { added: false };
     }
     if (mine) return { added: false };
     const opposite = await tx.dislike.findUnique({ where: { userId_postId: { userId, postId } }, select: { id: true } });
     if (opposite) {
       await tx.dislike.delete({ where: { id: opposite.id } });
-      await tx.post.update({ where: { id: postId }, data: { dislikeCount: { decrement: 1 } } });
+      await tx.post.updateMany({ where: { id: postId, dislikeCount: { gt: 0 } }, data: { dislikeCount: { decrement: 1 } } });
     }
     await tx.like.create({ data: { userId, postId } });
     await tx.post.update({ where: { id: postId }, data: { likeCount: { increment: 1 } } });
@@ -50,14 +50,14 @@ async function applyReaction(
     if (!on) {
       if (!mine) return { added: false };
       await tx.dislike.delete({ where: { id: mine.id } });
-      await tx.post.update({ where: { id: postId }, data: { dislikeCount: { decrement: 1 } } });
+      await tx.post.updateMany({ where: { id: postId, dislikeCount: { gt: 0 } }, data: { dislikeCount: { decrement: 1 } } });
       return { added: false };
     }
     if (mine) return { added: false };
     const opposite = await tx.like.findUnique({ where: { userId_postId: { userId, postId } }, select: { id: true } });
     if (opposite) {
       await tx.like.delete({ where: { id: opposite.id } });
-      await tx.post.update({ where: { id: postId }, data: { likeCount: { decrement: 1 } } });
+      await tx.post.updateMany({ where: { id: postId, likeCount: { gt: 0 } }, data: { likeCount: { decrement: 1 } } });
     }
     await tx.dislike.create({ data: { userId, postId } });
     await tx.post.update({ where: { id: postId }, data: { dislikeCount: { increment: 1 } } });
@@ -68,7 +68,7 @@ async function applyReaction(
   if (!on) {
     if (!mine) return { added: false };
     await tx.repost.delete({ where: { id: mine.id } });
-    await tx.post.update({ where: { id: postId }, data: { repostCount: { decrement: 1 } } });
+    await tx.post.updateMany({ where: { id: postId, repostCount: { gt: 0 } }, data: { repostCount: { decrement: 1 } } });
     return { added: false };
   }
   if (mine) return { added: false };
@@ -110,7 +110,10 @@ export async function toggleReaction(req: Request, kind: ReactionKind, postId: s
 
   let added = false;
   try {
-    const result = await prisma.$transaction((tx) => applyReaction(tx, kind, user.id, post.id, on));
+    // like / dislike の排他を同時実行でも守るため直列化可能で実行する
+    const result = await prisma.$transaction((tx) => applyReaction(tx, kind, user.id, post.id, on), {
+      isolationLevel: "Serializable",
+    });
     added = result.added;
   } catch {
     // 二重送信でユニーク制約に当たった場合など。カウントは下で読み直す。
@@ -119,7 +122,13 @@ export async function toggleReaction(req: Request, kind: ReactionKind, postId: s
 
   if (added) {
     await notifyOnce({ userId: post.authorId, actorId: user.id, type: kind, postId: post.id });
-    if (kind !== "repost") await rewardReaction(post.authorId, kind, true);
+    if (kind !== "repost") {
+      try {
+        await rewardReaction(post.authorId, kind, true);
+      } catch (error) {
+        console.error("[reaction] rewardReaction failed", error);
+      }
+    }
   }
 
   return Response.json(await currentState(kind, user.id, post.id));

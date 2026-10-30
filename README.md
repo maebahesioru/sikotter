@@ -42,6 +42,12 @@ docker run -p 3000:3000 -e DATABASE_URL=... -e NEXT_PUBLIC_SITE_URL=https://siko
 | `NEXT_PUBLIC_SITE_URL` | 公開URL（メール確認リンク等の生成に使用） |
 | `SEED_ON_START` | 1 で初回起動時にシード |
 | `SEED_ADMIN_PASSWORD` | 初回シード時の管理者パスワード |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | 任意。設定すると Discord ログインが出る |
+| `X_CLIENT_ID` / `X_CLIENT_SECRET` | 任意。設定すると X ログイン（OAuth2 + PKCE）が出る |
+
+外部ログインのリダイレクトURIは `${NEXT_PUBLIC_SITE_URL}/api/auth/<provider>/callback`（provider は `discord` / `x`）。資格情報が未設定のプロバイダはログイン画面にボタンを出しません。
+
+運用: `GET /api/health` が DB 疎通込みで `{"ok":true}` を返します（監視用）。
 
 ## 免責
 

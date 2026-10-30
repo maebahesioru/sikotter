@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type Props = {
@@ -32,6 +33,7 @@ async function send(url: string, body?: unknown) {
 }
 
 export function PostActions(p: Props) {
+  const router = useRouter();
   const [like, setLike] = useState({ on: p.liked, count: p.likeCount });
   const [dislike, setDislike] = useState({ on: p.disliked, count: p.dislikeCount });
   const [repost, setRepost] = useState({ on: p.reposted, count: p.repostCount });
@@ -92,10 +94,11 @@ export function PostActions(p: Props) {
     }
   }
 
-  const iconBtn = "group inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] transition-colors";
+  // 375px 幅でも横スクロールを出さないよう、余白を詰めて折返しを許す
+  const iconBtn = "group inline-flex items-center gap-1 rounded-full px-1.5 py-1 text-[13px] transition-colors";
 
   return (
-    <div className="mt-1 flex items-center justify-between" style={{ color: "var(--text-dim)" }}>
+    <div className="mt-1 flex flex-wrap items-center justify-between gap-y-0.5" style={{ color: "var(--text-dim)" }}>
       <Link href={`/post/${p.id}`} className={`${iconBtn} hover:bg-[var(--bg-hover)] hover:text-[var(--accent)]`} aria-label="返信">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.7 8.7 0 0 1-3.9-.9L3 21l1.9-5.5a8.3 8.3 0 0 1-.9-3.9A8.4 8.4 0 0 1 12.4 3 8.4 8.4 0 0 1 21 11.5Z" /></svg>
         <span>{p.replyCount > 0 ? compact(p.replyCount) : ""}</span>
@@ -122,6 +125,16 @@ export function PostActions(p: Props) {
 
       <button type="button" onClick={share} className={`${iconBtn} hover:bg-[var(--bg-hover)] hover:text-[var(--accent)]`} aria-label="共有">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" /><path d="M12 3v12" /><path d="M8 7l4-4 4 4" /></svg>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => router.push(`/compose?quoted=${p.id}`)}
+        className={`${iconBtn} hover:bg-[var(--bg-hover)] hover:text-[var(--accent)]`}
+        aria-label="引用ポスト"
+        title="引用ポスト"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h16v10H9l-5 4V6Z" /><path d="M9 11h2" /><path d="M13.5 11h2" /></svg>
       </button>
 
       {p.isMine && (
