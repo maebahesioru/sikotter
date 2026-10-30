@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  handle          String    @unique
+  displayName     String
+  email           String?   @unique
+  emailVerifiedAt DateTime?
+  passwordHash    String?
+  bio             String    @default("")
+  avatarUrl       String?
+  headerUrl       String?
+  location        String?
+  website         String?
+  role            String    @default("user")
+  balance         Int       @default(300)
+  creditLimit     Int       @default(0)
+  handleChangedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  posts        Post[]
+  sessions     Session[]
+  oauthAccounts OAuthAccount[]
+  emailTokens  EmailToken[]
+  likes        Like[]
+  dislikes     Dislike[]
+  reposts      Repost[]
+  bookmarks    Bookmark[]
+  following    Follow[]              @relation("follower")
+  followers    Follow[]              @relation("following")
+  notifications Notification[]       @relation("recipient")
+  actedNotifications Notification[]  @relation("actor")
+  transactions WalletTransaction[]
+  listings     HandleSale[]          @relation("seller")
+  purchases    HandleSale[]          @relation("buyer")
+  achievements UserAchievement[]
+  reports      Report[]              @relation("reporter")
+  pastHandles  PastHandle[]
+
+  @@index([createdAt])
+}
+
+model PastHandle {
+  id         String   @id @default(cuid())
+  handle     String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason     String   @default("changed")
+  releasedAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+}
+
+model OAuthAccount {
+  id             String   @id @default(cuid())
+  provider       String
+  providerUserId String
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model EmailToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Post {
+  id           String    @id @default(cuid())
+  authorId     String
+  author       User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body         String
+  images       String[]  @default([])
+  parentId     String?
+  parent       Post?     @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      Post[]    @relation("replies")
+  quotedId     String?
+  quoted       Post?     @relation("quotes", fields: [quotedId], references: [id], onDelete: SetNull)
+  quotes       Post[]    @relation("quotes")
+  likeCount    Int       @default(0)
+  dislikeCount Int       @default(0)
+  repostCount  Int       @default(0)
+  replyCount   Int       @default(0)
+  viewCount    Int       @default(0)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  likes     Like[]
+  dislikes  Dislike[]
+  reposts   Repost[]
+  bookmarks Bookmark[]
+
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+  @@index([parentId, createdAt])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Dislike {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Repost {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String
+  following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followingId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?     @relation("actor", fields: [actorId], references: [id], onDelete: SetNull)
+  type      String
+  postId    String?
+  body      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model WalletTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Int
+  kind         String
+  memo         String   @default("")
+  balanceAfter Int
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model HandleSale {
+  id        String    @id @default(cuid())
+  handle    String
+  sellerId  String
+  seller    User      @relation("seller", fields: [sellerId], references: [id], onDelete: Cascade)
+  buyerId   String?
+  buyer     User?     @relation("buyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  price     Int
+  status    String    @default("open")
+  createdAt DateTime  @default(now())
+  soldAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model Achievement {
+  key         String  @id
+  name        String
+  description String
+  icon        String
+  sortOrder   Int     @default(0)
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementKey String
+  achievement    Achievement @relation(fields: [achievementKey], references: [key], onDelete: Cascade)
+  unlockedAt     DateTime @default(now())
+
+  @@unique([userId, achievementKey])
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  reporterId   String
+  reporter     User     @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  postId       String?
+  targetUserId String?
+  reason       String
+  status       String   @default("open")
+  createdAt    DateTime @default(now())
+
+  @@index([status, createdAt])
+}
