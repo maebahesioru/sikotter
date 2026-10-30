@@ -17,10 +17,10 @@ async function getTrends(): Promise<Trend[]> {
   try {
     const since = new Date(Date.now() - 7 * 86400_000);
     const rows = await prisma.$queryRaw<{ tag: string; count: bigint }[]>`
-      SELECT lower(m[1]) AS tag, count(*)::bigint AS count
+      SELECT (array_agg(m[1]))[1] AS tag, count(*)::bigint AS count
       FROM "Post", regexp_matches(body, '#([^\\s#]{1,30})', 'g') AS m
       WHERE "deletedAt" IS NULL AND "createdAt" > ${since}
-      GROUP BY 1 ORDER BY count DESC LIMIT 20
+      GROUP BY lower(m[1]) ORDER BY count DESC LIMIT 20
     `;
     return rows.map((row) => ({ tag: row.tag, count: Number(row.count) }));
   } catch {

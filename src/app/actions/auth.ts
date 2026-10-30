@@ -17,6 +17,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { RESERVED_HANDLES } from "@/lib/users";
+import { clientIp, rateLimit, resetRateLimit, retryMessage } from "@/lib/ratelimit";
 import { isValidHandle, normalizeHandle, siteUrl } from "@/lib/utils";
 
 const VERIFY_TOKEN_DAYS = 7;
@@ -79,6 +80,9 @@ async function issueVerifyUrl(userId: string): Promise<string> {
 }
 
 export async function registerAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const limited = rateLimit("register:" + (await clientIp()), 5, 10 * 60_000);
+  if (!limited.ok) return { error: retryMessage("アカウント作成の試行が多すぎます", limited.retryAfter) };
+
   const handle = normalizeHandle(String(formData.get("handle") ?? ""));
   const displayName = String(formData.get("displayName") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -122,6 +126,8 @@ export async function registerAction(_prev: AuthFormState, formData: FormData): 
         displayName,
         email: email || null,
         passwordHash: hashPassword(password),
+        // 新規ユーザーも掛け払いを試せるよう、小さめの与信枠を最初から持たせる。
+        creditLimit: 100,
       },
       select: { id: true, handle: true },
     });
@@ -141,6 +147,10 @@ export async function registerAction(_prev: AuthFormState, formData: FormData): 
 }
 
 export async function loginAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const ip = await clientIp();
+  const limited = rateLimit("login:" + ip, 10, 5 * 60_000);
+  if (!limited.ok) return { error: retryMessage("ログインの試行が多すぎます", limited.retryAfter) };
+
   const identifier = String(formData.get("identifier") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
@@ -163,6 +173,7 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   }
 
   await createSession(user.id);
+  resetRateLimit("login:" + ip);
   revalidatePath("/");
   revalidatePath("/settings");
   redirect("/");

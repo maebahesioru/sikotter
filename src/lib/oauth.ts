@@ -206,6 +206,7 @@ export async function findOrCreateOAuthUser(provider: ProviderKey, profile: Prov
       email: emailTaken ? null : email,
       emailVerifiedAt: emailTaken ? null : email ? new Date() : null,
       passwordHash: null,
+      creditLimit: 100,
       oauthAccounts: { create: { provider, providerUserId: profile.providerUserId } },
     },
     select: { id: true },

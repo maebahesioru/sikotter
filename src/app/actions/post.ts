@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { extractMentions } from "@/lib/utils";
 import { evaluateAchievements, rewardPost } from "@/lib/economy";
 import { notifyOnce } from "@/app/api/_shared/notify";
+import { rateLimit, retryMessage } from "@/lib/ratelimit";
 
 /** アップロードAPIが返した URL だけを受け付ける。 */
 const imageUrl = z
@@ -27,6 +28,10 @@ type CreatePostResult = { ok: true; id: string } | { ok: false; error: string };
 export async function createPost(input: unknown): Promise<CreatePostResult> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "ログインが必要です" };
+
+  // 連投スパム防止（同一ユーザー 1分あたり15ポスト）
+  const limited = rateLimit("post:" + user.id, 15, 60_000);
+  if (!limited.ok) return { ok: false, error: retryMessage("ポストの間隔が短すぎます", limited.retryAfter) };
 
   const parsed = postInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "入力が不正です" };

@@ -16,6 +16,8 @@ const META: Record<string, { icon: string; color: string; text: string }> = {
   follow: { icon: "＋", color: "var(--accent)", text: "があなたをフォローしました" },
   mention: { icon: "@", color: "var(--warn)", text: "があなたをメンションしました" },
   achievement: { icon: "★", color: "var(--warn)", text: "実績を解除しました" },
+  tip: { icon: "🪙", color: "var(--good)", text: "がチップを送りました" },
+  handle_sold: { icon: "🏷", color: "var(--warn)", text: "があなたのハンドルを購入しました" },
 };
 
 const FALLBACK = { icon: "•", color: "var(--text-dim)", text: "新しい通知があります" };
@@ -82,7 +84,7 @@ export default async function NotificationsPage() {
                       </span>
                     </span>
 
-                    {row.body && row.type === "achievement" && (
+                    {row.body && (row.type === "achievement" || row.type === "tip" || row.type === "handle_sold") && (
                       <span className="mt-1 block truncate text-[14px] font-bold">{row.body}</span>
                     )}
                     {snippet && (
